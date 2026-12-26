@@ -129,6 +129,8 @@ describe("harfbuzz shim", () => {
 			expect(out).not.toContain('require("fs")');
 			expect(out).not.toContain("process.versions");
 			expect(out).not.toContain("module.exports = hbjs");
+			// a JS callback at init makes emscripten compile wasm at runtime: Workers hang on it
+			expect(out).not.toContain("addFunction(function (ptr)");
 		}
 	});
 });

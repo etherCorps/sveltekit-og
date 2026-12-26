@@ -89,7 +89,13 @@ const HB_JS_PATCHES: [string, string][] = [
 	['require("fs")', "null"],
 	['typeof exports==="object"&&typeof module==="object"', "false"],
 ];
-const HBJS_PATCHES: [string, string][] = [["module.exports = hbjs;", ""]];
+const HBJS_PATCHES: [string, string][] = [
+	["module.exports = hbjs;", ""],
+	// A JS callback makes emscripten compile a wasm trampoline at runtime, which Workers
+	// forbid ("Wasm code generation disallowed by embedder"). The wasm export itself goes
+	// straight into the table. Every other addFunction is in an API satori never calls.
+	["addFunction(function (ptr) { exports.free(ptr); }, 'vi')", "addFunction(exports.free, 'vi')"],
+];
 
 /** harfbuzzjs as resolved by our own satori; undefined when satori doesn't use it. */
 function harfbuzzPackage(): { dir: string; version: string } | undefined {
@@ -186,7 +192,7 @@ const harfbuzz = loadWasm().then((wasm) => new Promise((resolve, reject) => {
 			WebAssembly.instantiate(wasm, imports).then((r) => done(r.instance ?? r), reject);
 			return {};
 		},
-	}).then((module) => resolve(hbjs(module)), reject);
+	}).then((module) => resolve(hbjs(module))).catch(reject); // hbjs() can throw too
 }));
 // created at import, awaited only on the first render: don't let an early failure
 // crash node as an unhandled rejection (satori's own await still sees it)
