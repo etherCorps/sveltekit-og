@@ -19,11 +19,17 @@ function dropEmptyChildren(node: VNode): VNode {
 	return node;
 }
 
+// satori-html forwards its first argument to ultrahtml's template tag. Given a string, that
+// loop runs once per character and rescans the growing buffer each time: quadratic in the
+// markup's length, seconds for an inlined image (#91). A one-element array is one iteration
+// and parses to the same tree.
+const parse = (markup: string) => html([markup] as unknown as TemplateStringsArray);
+
 /** HTML string → the VNode tree both engines take. Components are turned into HTML first
  * by the server/client platform, so this never pulls in svelte/server. */
 export function createVNode(markup: string): VNode {
 	return handleSync(
-		() => dropEmptyChildren(html(markup.replaceAll("\n", "").trim())),
+		() => dropEmptyChildren(parse(markup.replaceAll("\n", "").trim())),
 		ErrorCodes.VNODE_CREATION_FAILED,
 		"Failed to create VNode"
 	);
