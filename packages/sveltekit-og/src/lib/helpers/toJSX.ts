@@ -18,18 +18,25 @@ function dropEmptyChildren(node: VNode): VNode {
 	return node;
 }
 
+// satori-html forwards its first argument to ultrahtml's template tag. Given a string, that
+// loop runs once per character and rescans the growing buffer each time: quadratic in the
+// markup's length, seconds for an inlined image (#91). A one-element array is one iteration
+// and parses to the same tree.
+const parse = (markup: string) => html([markup] as unknown as TemplateStringsArray);
+
 export function createVNode(
 	element: string | Component<any>,
 	componentOptions?: ComponentOptions
 ): VNode {
 	return handleSync(
 		() => {
-			if (typeof element === "string") return dropEmptyChildren(html(element.replaceAll("\n", "").trim()));
+			if (typeof element === "string")
+				return dropEmptyChildren(parse(element.replaceAll("\n", "").trim()));
 			const { body, head } = renderComponentToHtml(element, componentOptions?.props);
 			// satori's CSS value parsers (e.g. linear-gradient) reject any line break or tab
 			// inside a value, and `css="injected"` emits the component's <style> verbatim into
 			// head — collapse its whitespace. The body gets the same treatment as HTML strings.
-			return dropEmptyChildren(html(body.replaceAll("\n", "") + head.replace(/\s+/g, " ")));
+			return dropEmptyChildren(parse(body.replaceAll("\n", "") + head.replace(/\s+/g, " ")));
 		},
 		ErrorCodes.VNODE_CREATION_FAILED,
 		"Failed to create VNode"
