@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { ImageResponse } from "$lib/index.js";
 import { createSvg } from "$lib/helpers/create.js";
+import { createVNode } from "$lib/helpers/toJSX.js";
 import InjectedStyles from "./routes/(components)/InjectedStyles.svelte";
 
 // local font so the satori path runs offline (no default_fonts fetch)
@@ -37,6 +38,19 @@ describe("satori ImageResponse", () => {
 		expect(res.headers.get("Content-Type")).toBe("image/svg+xml");
 		const text = await res.text();
 		expect(text).toContain("<svg");
+	});
+});
+
+// regression (#91): satori-html handed a plain string to ultrahtml's template tag, which
+// walked it one character at a time — quadratic, seconds for an inlined image data URL.
+describe("createVNode", () => {
+	it("parses long markup in linear time", () => {
+		const text = "x".repeat(300_000);
+		const start = performance.now();
+		const node = createVNode(`<div style="display:flex">${text}</div>`);
+		// the quadratic path took ~3 s here; the linear one takes a few ms
+		expect(performance.now() - start).toBeLessThan(1000);
+		expect(JSON.stringify(node)).toContain(text);
 	});
 });
 
