@@ -94,3 +94,17 @@ describe("svelte/server loads lazily", () => {
 		vi.doUnmock("svelte/server");
 	});
 });
+
+// #91: satori-html handed a plain string to ultrahtml's template tag, which walked it one
+// character at a time — quadratic, seconds for an inlined image data URL.
+describe("createVNode", () => {
+	it("parses long markup in linear time", async () => {
+		const { createVNode } = await import("#lib/helpers/toJSX.js");
+		const text = "x".repeat(300_000);
+		const start = performance.now();
+		const node = createVNode(`<div style="display:flex">${text}</div>`);
+		// the quadratic path took ~3 s here; the linear one takes a few ms
+		expect(performance.now() - start).toBeLessThan(1000);
+		expect(JSON.stringify(node)).toContain(text);
+	});
+});
